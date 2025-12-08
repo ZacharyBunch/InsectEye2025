@@ -12,7 +12,8 @@ library(tidyr)
 
 ### Load Harner A CSVs ####
 
-folder_path_H_A <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Harner A"
+#folder_path_H_A <- "C:/Users/Zachtop/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Harner A"
+folder_path_H_A <- "C:/Users/bunch/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Harner A"
 files <- list.files(
   path = folder_path_H_A,
   pattern = "\\.csv$",
@@ -52,7 +53,8 @@ Harner_A_Clean <- Harner_A_combined_data %>%
 
 ### Load Harner C CSVs ####
 
-folder_path_H_C <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Harner C"
+#folder_path_H_C <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Harner C"
+folder_path_H_C <- "C:/Users/bunch/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Harner C"
 
 files_H_C <- list.files(
   path = folder_path_H_C,
@@ -89,7 +91,8 @@ Harner_C_Clean <- Harner_C_combined_data %>%
 
 ### Load Rock Springs A CSVs ####
 
-folder_path_RS_A <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Rock Springs A"
+#folder_path_RS_A <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Rock Springs A"
+folder_path_RS_A <- "C:/Users/bunch/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Rock Springs A"
 
 files_RS_A <- list.files(
   path = folder_path_RS_A,
@@ -125,7 +128,8 @@ RockSprings_A_Clean <- RockSprings_A_combined_data %>%
 
 ### Load Rock Springs B CSVs ####
 
-folder_path_RS_B <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Rock Springs B"
+#folder_path_RS_B <- "C:/Users/Zachary/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Rock Springs B"
+folder_path_RS_B <- "C:/Users/bunch/OneDrive - The Pennsylvania State University/InsectEye Summer 2025 Pilot Data/Rock Springs B"
 
 files_RS_B <- list.files(
   path = folder_path_RS_B,
@@ -2990,3 +2994,4 @@ ggsave(
   plot = panel,
   width = 14, height = 10, units = "in", dpi = 300, bg = "white"
 )
+
