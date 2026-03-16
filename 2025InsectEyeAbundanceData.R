@@ -1,3 +1,7 @@
+### Set Working Directory ####
+# On Windows, use forward slashes (/) or escaped backslashes (\\) inside quotes
+# setwd("C:/Users/bunch/OneDrive/Desktop/PBG Konza 2023/InsectEye2025")
+
 ### Libraries ####
 library(tidyverse)
 library(readxl)
