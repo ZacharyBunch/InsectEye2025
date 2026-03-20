@@ -652,34 +652,60 @@ df_hour <- combined_with_weather %>%
   complete(Order, hour = 0:23, fill = list(n_pos = 0)) %>%
   arrange(Order, hour)
 
-# Four-line plot exact data
-p_four_orders <- ggplot(df_hour, aes(x = hour, y = n_pos, color = Order, linetype = Order)) +
-  geom_line(size = 1) +
-  scale_x_continuous(breaks = seq(0, 24, 3), limits = c(0, 24)) +
+# axis break definitions
+x_breaks <- seq(0, 24, by = 3)
+x_minor  <- seq(0, 24, by = 1)
+
+# color palette matching image 2
+pal <- c(
+  "Diptera"     = "#2563EB",
+  "Hymenoptera" = "#EA580C",
+  "Lepidoptera" = "#16A34A",
+  "Coleoptera"  = "#EC4899"
+)
+
+# polished theme scaled 50% larger
+theme_polished <- theme_minimal(base_size = 21) +
+  theme(
+    panel.grid.minor  = element_blank(),
+    plot.title        = element_text(face = "bold", size = 24),
+    plot.subtitle     = element_text(size = 19.5, color = "grey40"),
+    axis.title        = element_text(size = 19.5),
+    axis.text         = element_text(size = 16.5),
+    legend.title      = element_text(size = 19.5),
+    legend.text       = element_text(size = 16.5),
+    plot.margin       = margin(10, 15, 10, 10),
+    plot.background   = element_rect(fill = "white", color = "black", linewidth = 1.2),
+    legend.position   = "right"
+  )
+
+# reorder factor
+df_hour$Order <- factor(df_hour$Order,
+                        levels = c("Diptera", "Hymenoptera", "Lepidoptera", "Coleoptera"))
+
+p_diel_single <- ggplot(df_hour, aes(x = hour, y = n_pos, color = Order, group = Order)) +
+  annotate("rect", xmin = 7, xmax = 19, ymin = -Inf, ymax = Inf,
+           fill = "grey92", alpha = 0.5) +
+  geom_line(linewidth = 1) +
+  geom_point(aes(shape = Order), alpha = 0.35, size = 2, stroke = 0) +
+  scale_color_manual(values = pal) +
+  scale_shape_discrete(guide = "none") +
+  scale_x_continuous(breaks = x_breaks, minor_breaks = x_minor, limits = c(0, 24)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
   labs(
-    title = "Detections by hour (four focal orders)",
-    x = "Time (h)",
-    y = "Number of positive detections"
+    title    = "Diel activity by insect order",
+    subtitle = "Shaded region highlights 7 am to 7 pm",
+    x        = "Hour of day",
+    y        = "Positive detections per hour"
   ) +
-  theme_minimal(base_size = 13) +
-  theme(legend.position = "right")
+  coord_cartesian(clip = "off") +
+  theme_polished
 
-p_four_orders
+p_diel_single
 
-# Smoothed multi-order plot
-p_four_orders_smooth <- ggplot(df_hour, aes(x = hour, y = n_pos, color = Order, linetype = Order)) +
-#  geom_point(alpha = 0.4, size = 1.5) +   # show raw binned values
-  geom_smooth(se = FALSE, method = "loess", span = 0.5, size = 1) +
-  scale_x_continuous(breaks = seq(0, 24, 3), limits = c(0, 24)) +
-  labs(
-    title = "Smoothed diel activity (four focal orders)",
-    x = "Time (h)",
-    y = "Number of positive detections"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(legend.position = "right")
-
-p_four_orders_smooth
+png("diel_activity_by_order.png", width = 15, height = 10, units = "in", res = 300, bg = "white")
+print(p_diel_single)
+dev.off()
 
 #### New Diel Activity ####
 # reorder legend to: Diptera, Hymenoptera, Lepidoptera, Coleoptera
@@ -912,6 +938,8 @@ m_gam_pois <- gam(
   method = "REML",
   select = TRUE
 )
+
+
 
 summary(m_gam_pois)
 gam.check(m_gam_pois)
@@ -1670,16 +1698,30 @@ ggplot() +
   pal <- c("Temperature" = temp_col, "Humidity" = hum_col, "Solar" = solar_col)
   
   # ----------------- plot -----------------
+  library(ggbreak)
+  
   p <- ggplot() +
     geom_vline(data = noon_df, aes(xintercept = as.numeric(noon)),
                color = "grey40", linewidth = 0.4) +
-    geom_col(data = counts_hr, aes(x = hour_bin, y = insect_count),
+    geom_col(data = counts_hr, aes(x = as.numeric(hour_bin), y = insect_count),
              fill = bar_col, alpha = 0.45, width = 3600, colour = NA) +
     geom_text(data = days_tbl_lab,
-              aes(x = label_x, y = -0.06 * ymax, label = label),
-              size = 3, vjust = 1) +
-    coord_cartesian(ylim = c(-1, 20), clip = "off") +
-    scale_x_datetime(expand = expansion(mult = c(0, 0))) +
+              aes(x = as.numeric(label_x), y = -0.06 * ymax, label = label),
+              size = 5, vjust = 1) +
+    geom_path(data = wx_long,
+              aes(x = as.numeric(datetime), y = y, color = series, group = series),
+              linewidth = 0.9, lineend = "round", linejoin = "round") +
+    scale_x_continuous(
+      expand = expansion(mult = c(0, 0)),
+      breaks = as.numeric(seq(span_start, span_end, by = "2 days")),
+      labels = function(x) format(as.POSIXct(x, origin = "1970-01-01"), "%m-%d")
+    ) +
+    scale_y_continuous(
+      expand = expansion(mult = c(0, 0.08)),
+      breaks = c(0, 2.5, 5.0, 7.5, 10, 20, 25),
+      labels = c("0", "2.5", "5.0", "7.5", "10", "20", "25")
+    ) +
+    scale_y_break(c(10, 20), space = 0.02, scales = c(0.15, 1)) +
     scale_color_manual(values = pal, name = "Weather (scaled)") +
     labs(
       x = NULL, y = "Insect Count",
@@ -1688,29 +1730,316 @@ ggplot() +
       subtitle = "Insect abundance binned hourly as grey bars",
       caption  = "Weather scaled per day to insect axis"
     ) +
-    theme_minimal(base_size = 11) +
+    theme_minimal(base_size = 18) +
     theme(
-      panel.grid.minor = element_blank(),
-      axis.text.x = element_blank(),
-      axis.ticks.x = element_blank(),
-      plot.margin = margin(10, 20, 35, 10),
-      legend.position = "left",
+      panel.grid.minor   = element_blank(),
+      axis.text.x        = element_text(size = 13),
+      axis.text.y        = element_text(size = 15),
+      axis.text.y.right  = element_blank(),
+      axis.ticks.y.right = element_blank(),
+      plot.margin        = margin(10, 20, 35, 10),
+      legend.position    = "left",
       legend.justification = "center",
-      legend.box.margin = margin(0, 12, 0, 0),
-      legend.title = element_text(size = 10),
-      legend.text  = element_text(size = 9),
-      legend.key.height = unit(0.8, "lines"),
-      legend.key.width  = unit(1.2, "lines")
+      legend.box.margin  = margin(0, 12, 0, 0),
+      legend.title       = element_text(size = 16),
+      legend.text        = element_text(size = 14),
+      legend.key.height  = unit(0.8, "lines"),
+      legend.key.width   = unit(1.2, "lines"),
+      plot.title         = element_text(size = 20),
+      plot.subtitle      = element_text(size = 16),
+      plot.caption       = element_text(size = 13),
+      axis.title         = element_text(size = 17)
+    )
+  
+  # ggsave("insects_weather_30d.pdf", p,
+  #        width = 55, height = 6, units = "in",      # back down to 6
+  #        device = cairo_pdf,                          # cairo_pdf handles large plots more reliably
+  #        bg = "white", limitsize = FALSE)
+  
+  pdf("insects_weather_30d.pdf", width = 80, height = 6, onefile = FALSE)
+  print(p)
+  dev.off()
+  
+  png("insects_weather_30d.png", width = 60, height = 6, units = "in", res = 400, bg = "white")
+  print(p)
+  dev.off()
+  
+
+#### Bunch Weather Graph — 2-week stacked rows ####
+  
+  suppressPackageStartupMessages({
+    library(tidyverse)
+    library(lubridate)
+    library(zoo)
+    library(patchwork)
+    library(cowplot)
+  })
+  
+  # ----------------- window -----------------
+  day_start  <- 0
+  day_end    <- 24
+  span_start <- as.Date("2025-07-08")
+  span_days  <- 58
+  span_end   <- span_start + days(span_days - 1)
+  
+  # ----------------- insect counts -----------------
+  stopifnot(exists("combined_all_sites"), "datetime" %in% names(combined_all_sites))
+  
+  possible_insect_cols <- c("total_abundance","CountOfInsect","insect_count","Count")
+  have_insect <- intersect(possible_insect_cols, names(combined_all_sites))
+  
+  if (length(have_insect) == 1) {
+    combined_counts <- combined_all_sites %>%
+      dplyr::mutate(insect_raw = .data[[have_insect]])
+  } else {
+    exclude_cols <- c("source_file","motionEvent","filename","site","date","time_str",
+                      "hour","minute","second","datetime")
+    num_cols  <- names(combined_all_sites)[vapply(combined_all_sites, is.numeric, logical(1))]
+    taxa_cols <- setdiff(num_cols, intersect(num_cols, exclude_cols))
+    stopifnot(length(taxa_cols) > 0)
+    combined_counts <- combined_all_sites %>%
+      dplyr::mutate(insect_raw = rowSums(dplyr::across(dplyr::all_of(taxa_cols)), na.rm = TRUE))
+  }
+  
+  counts_hr_raw <- combined_counts %>%
+    dplyr::filter(!(site == "Rock Springs A" & lubridate::as_date(datetime) == lubridate::ymd("2025-08-16"))) %>%
+    dplyr::mutate(hour_bin = lubridate::floor_date(datetime, "hour")) %>%
+    dplyr::group_by(hour_bin) %>%
+    dplyr::summarise(insect_count = sum(insect_raw, na.rm = TRUE), .groups = "drop")
+  
+  grid_hours <- tibble(
+    hour_bin = seq(
+      as_datetime(span_start) + hours(day_start),
+      as_datetime(span_end) + days(1) + hours(0),
+      by = "1 hour"
+    )
+  ) %>%
+    dplyr::filter(lubridate::hour(hour_bin) >= day_start,
+                  lubridate::hour(hour_bin) < day_end)
+  
+  counts_hr <- grid_hours %>%
+    dplyr::left_join(counts_hr_raw, by = "hour_bin") %>%
+    dplyr::mutate(insect_count = replace_na(insect_count, 0))
+  
+  # ----------------- weather -----------------
+  stopifnot(exists("weather_data"))
+  
+  wx_raw <- weather_data %>%
+    dplyr::filter(
+      datetime >= as_datetime(span_start),
+      datetime <  as_datetime(span_end) + days(1)
+    ) %>%
+    dplyr::transmute(
+      datetime = as_datetime(datetime),
+      temp     = readr::parse_number(as.character(air_temp)),
+      humidity = readr::parse_number(as.character(humidity)),
+      solar    = readr::parse_number(as.character(solar))
+    ) %>%
+    dplyr::arrange(datetime)
+  
+  stopifnot(nrow(wx_raw) > 0)
+  tz_str <- lubridate::tz(wx_raw$datetime[1])
+  if (is.na(tz_str) || tz_str == "") tz_str <- "UTC"
+  
+  grid_all <- tibble(
+    datetime = seq(
+      as.POSIXct(span_start, tz = tz_str),
+      as.POSIXct(span_end + days(1), tz = tz_str),
+      by = "1 min"
+    )
+  )
+  
+  wx_min <- wx_raw %>%
+    dplyr::mutate(datetime = lubridate::floor_date(datetime, "minute")) %>%
+    dplyr::group_by(datetime) %>%
+    dplyr::summarise(
+      temp     = mean(temp,     na.rm = TRUE),
+      humidity = mean(humidity, na.rm = TRUE),
+      solar    = mean(solar,    na.rm = TRUE),
+      .groups  = "drop"
+    )
+  
+  interp <- function(x, tnum, max_gap_minutes = Inf) {
+    mg <- if (is.finite(max_gap_minutes)) as.integer(max_gap_minutes) else .Machine$integer.max
+    zoo::na.approx(x, x = tnum, na.rm = FALSE, rule = 2, maxgap = mg)
+  }
+  
+  wx_filled <- grid_all %>%
+    dplyr::left_join(wx_min, by = "datetime") %>%
+    dplyr::arrange(datetime) %>%
+    dplyr::mutate(
+      tnum     = as.numeric(datetime),
+      temp     = interp(temp,     tnum),
+      humidity = interp(humidity, tnum),
+      solar    = interp(solar,    tnum),
+      day      = as_date(datetime)
+    ) %>%
+    dplyr::select(-tnum)
+  
+  # ----------------- global ymax + scaling -----------------
+  ymax <- max(counts_hr$insect_count, na.rm = TRUE)
+  if (!is.finite(ymax) || ymax == 0) ymax <- 1
+  
+  amp <- c(temp = 0.20, humidity = 0.15, solar = 0.15)
+  
+  per_day_scale <- function(x, target) {
+    lo <- suppressWarnings(min(x, na.rm = TRUE))
+    hi <- suppressWarnings(max(x, na.rm = TRUE))
+    if (!is.finite(lo) || !is.finite(hi) || hi <= lo) return(rep(0, length(x)))
+    target * (x - lo) / (hi - lo)
+  }
+  
+  wx_scaled <- wx_filled %>%
+    dplyr::group_by(day) %>%
+    dplyr::mutate(
+      temp_s  = per_day_scale(temp,     ymax * amp["temp"]),
+      hum_s   = per_day_scale(humidity, ymax * amp["humidity"]),
+      solar_s = per_day_scale(solar,    ymax * amp["solar"])
+    ) %>%
+    dplyr::ungroup()
+  
+  wx_long <- wx_scaled %>%
+    dplyr::select(datetime, day, temp_s, hum_s, solar_s) %>%
+    tidyr::pivot_longer(cols = c(temp_s, hum_s, solar_s),
+                        names_to = "series", values_to = "y") %>%
+    dplyr::mutate(series = dplyr::recode(series,
+                                         temp_s  = "Temperature",
+                                         hum_s   = "Humidity",
+                                         solar_s = "Solar")) %>%
+    dplyr::arrange(series, datetime) %>%
+    dplyr::filter(is.finite(y))
+  
+  # ----------------- colors -----------------
+  bar_col   <- rgb(130, 130, 135, maxColorValue = 255)
+  temp_col  <- rgb(221, 110,  96, maxColorValue = 255)
+  hum_col   <- rgb(153, 120, 190, maxColorValue = 255)
+  solar_col <- rgb(231, 206, 143, maxColorValue = 255)
+  pal <- c("Temperature" = temp_col, "Humidity" = hum_col, "Solar" = solar_col)
+  
+  # ----------------- chunk definitions -----------------
+  chunk_starts <- span_start + days(c(0, 14, 28, 43))
+  chunk_ends   <- c(chunk_starts[-1] - days(1), span_end)
+  
+  # ----------------- row-building function -----------------
+  make_row <- function(chunk_s, chunk_e) {
+    
+    ch_counts <- counts_hr %>%
+      dplyr::filter(as_date(hour_bin) >= chunk_s,
+                    as_date(hour_bin) <= chunk_e)
+    
+    ch_wx <- wx_long %>%
+      dplyr::filter(as_date(datetime) >= chunk_s,
+                    as_date(datetime) <= chunk_e)
+    
+    days_seq <- seq.Date(chunk_s, chunk_e, by = "day")
+    days_tbl <- tibble(day = days_seq) %>%
+      dplyr::mutate(
+        label_x = as_datetime(day) + hours(12),
+        label   = format(day, "%m-%d")
+      )
+    noon_df <- days_tbl %>%
+      dplyr::transmute(noon = as_datetime(day) + hours(12))
+    
+    ggplot() +
+      geom_vline(data = noon_df,
+                 aes(xintercept = as.numeric(noon)),
+                 color = "grey40", linewidth = 0.35) +
+      geom_col(data = ch_counts,
+               aes(x = as.numeric(hour_bin), y = insect_count),
+               fill = bar_col, alpha = 0.45, width = 3600, colour = NA) +
+      geom_text(data = days_tbl,
+                aes(x = as.numeric(label_x), y = -0.12 * ymax, label = label),
+                size = 3.2, vjust = 1) +
+      geom_path(data = ch_wx,
+                aes(x = as.numeric(datetime), y = y,
+                    color = series, group = series),
+                linewidth = 0.8, lineend = "round", linejoin = "round") +
+      scale_x_continuous(
+        expand = expansion(mult = c(0.005, 0.005)),
+        limits = c(as.numeric(as_datetime(chunk_s)),
+                   as.numeric(as_datetime(chunk_e + days(1)))),
+        breaks = as.numeric(as_datetime(days_seq)),
+        labels = NULL
+      ) +
+      scale_y_continuous(
+        expand = expansion(mult = c(0, 0.08)),
+        limits = c(-0.18 * ymax, ymax * 1.08),   # more negative headroom for labels
+        breaks = pretty(c(0, ymax), n = 5),
+        labels = function(x) ifelse(x < 0, "", x)  # suppress negative tick labels
+      ) +
+      scale_color_manual(values = pal, name = "Weather\n(scaled)") +
+      labs(x = NULL, y = "Insect Count") +
+      theme_minimal(base_size = 13) +
+      theme(
+        panel.grid.minor   = element_blank(),
+        panel.grid.major.x = element_blank(),
+        axis.text.x        = element_blank(),
+        axis.ticks.x       = element_blank(),
+        axis.text.y        = element_text(size = 10),
+        axis.title.y       = element_text(size = 11),
+        plot.margin        = margin(4, 8, 4, 4),  # tight — date labels live in plot area
+        legend.position    = "none"
+      )
+  }
+  
+  # ----------------- build all rows -----------------
+  rows <- purrr::map2(chunk_starts, chunk_ends, make_row)
+  
+  # ----------------- extract legend from a dummy plot -----------------
+  legend_source <- ggplot(
+    data = data.frame(series = names(pal), x = 1, y = 1),
+    aes(x = x, y = y, color = series)
+  ) +
+    geom_line(linewidth = 1.2) +
+    scale_color_manual(
+      values = pal,
+      name   = "Weather\n(scaled)",
+      guide  = guide_legend(
+        override.aes = list(linewidth = 2),
+        keyheight    = unit(1.4, "lines"),
+        keywidth     = unit(1.8, "lines")
+      )
     ) +
-    geom_path(data = wx_long,
-              aes(x = datetime, y = y, color = series, group = series),
-              linewidth = 0.9, lineend = "round", linejoin = "round")
+    theme_minimal() +
+    theme(
+      legend.position = "right",
+      legend.title    = element_text(size = 12, face = "bold"),
+      legend.text     = element_text(size = 11),
+      legend.margin   = margin(0, 0, 0, 0)
+    )
   
-  ggsave("insects_weather_30d.pdf", p,
-         width = 55, height = 6, units = "in",
-         device = "pdf", dpi = 300, bg = "white", limitsize = FALSE)
+  legend_grob <- cowplot::get_legend(legend_source)
   
-#### Bunch Weather and Order Graph ####
+  # ----------------- stack rows with patchwork -----------------
+  stacked <- patchwork::wrap_plots(rows, ncol = 1) +
+    patchwork::plot_annotation(
+      title    = paste0("Hourly insect counts with weather  |  ",
+                        format(span_start, "%Y-%m-%d"), " to ",
+                        format(span_end, "%Y-%m-%d")),
+      subtitle = "Grey bars = hourly insect abundance; coloured lines = daily-scaled weather",
+      caption  = "Noon marked by vertical lines; weather scaled per-day to insect axis",
+      theme    = theme(
+        plot.title    = element_text(size = 15, face = "bold"),
+        plot.subtitle = element_text(size = 11),
+        plot.caption  = element_text(size = 9)
+      )
+    )
+  
+  # ----------------- combine legend + stacked panels -----------------
+  final <- cowplot::plot_grid(
+    stacked,
+    legend_grob,
+    ncol       = 2,
+    rel_widths = c(0.88, 0.12)   # legend on right, given ample space
+  )
+  
+  # ----------------- save -----------------
+  ggsave("insects_weather_stacked.pdf", final,
+         width = 9, height = 11, units = "in", bg = "white")
+  
+  ggsave("insects_weather_stacked.png", final,
+         width = 9, height = 11, units = "in", dpi = 300, bg = "white")
+  #### Bunch Weather and Order Graph ####
   # --- Libraries ---
   library(tidyverse)
   library(lubridate)
@@ -1855,54 +2184,59 @@ ggplot() +
     scale_fill_manual(values = taxa_pal, breaks = names(taxa_pal), name = NULL) +
     coord_cartesian(ylim = c(0, ymax_counts * 1.05), xlim = c(week_start, week_end), clip = "off") +
     scale_y_continuous(expand = expansion(mult = c(0, 0.03))) +
-    scale_x_datetime(NULL, breaks = pretty_breaks(n = 14), date_labels = "%b %d\n%H:%M", expand = c(0, 0)) +
+    scale_x_datetime(NULL, breaks = pretty_breaks(n = 14), date_labels = "%b %d\n%H:%M",
+                     expand = expansion(mult = c(0, 0.02))) +   # small right padding
     labs(
       title = paste0("All sites combined  |  Week starting ", format(week_start, "%Y-%m-%d")),
       y = "Insect Number"
     ) +
-    theme_minimal(base_size = 18) +  # 50% larger than 12
+    theme_minimal(base_size = 27) +
     theme(
-      legend.position = "left",
+      legend.position  = "left",
       panel.grid.minor = element_blank(),
-      plot.title = element_text(face = "bold", size = 20),  # was ~13, now ~19.5→20
-      axis.title = element_text(size = 18),
-      axis.text  = element_text(size = 16),
-      legend.title = element_text(size = 18),
-      legend.text  = element_text(size = 16)
+      plot.title       = element_text(face = "bold", size = 30),
+      axis.title       = element_text(size = 27),
+      axis.text        = element_text(size = 24),
+      legend.title     = element_text(size = 27),
+      legend.text      = element_text(size = 24),
+      plot.margin      = margin(10, 60, 10, 10)   # large right margin
     )
   
   p_bottom <- ggplot(wx_plot, aes(x = datetime)) +
-    geom_line(aes(y = air_temp,  color = "Temperature (°F)"), linewidth = 0.9, na.rm = TRUE) +
+    geom_line(aes(y = air_temp,   color = "Temperature (°F)"), linewidth = 0.9,  na.rm = TRUE) +
     geom_line(aes(y = solar_plot, color = "Solar (scaled)"),   linewidth = 0.85, na.rm = TRUE) +
     geom_line(aes(y = hum_plot,   color = "Humidity (scaled)"),linewidth = 0.85, na.rm = TRUE) +
     scale_color_manual(
-      values = c("Temperature (°F)" = "#DC2626",
-                 "Solar (scaled)"   = "#EAB308",
+      values = c("Temperature (°F)"  = "#DC2626",
+                 "Solar (scaled)"    = "#EAB308",
                  "Humidity (scaled)" = "#22D3EE"),
       name = NULL
     ) +
     scale_y_continuous(name = "Weather Metrics") +
     coord_cartesian(xlim = c(week_start, week_end)) +
-    scale_x_datetime(NULL, breaks = pretty_breaks(n = 14), date_labels = "%b %d\n%H:%M", expand = c(0, 0)) +
-    theme_minimal(base_size = 18) +  # 50% larger than 12
+    scale_x_datetime(NULL, breaks = pretty_breaks(n = 14), date_labels = "%b %d\n%H:%M",
+                     expand = expansion(mult = c(0, 0.02))) +   # match top panel
+    theme_minimal(base_size = 27) +
     theme(
-      legend.position = "left",
+      legend.position  = "left",
       panel.grid.minor = element_blank(),
-      axis.title = element_text(size = 18),
-      axis.text  = element_text(size = 16),
-      legend.title = element_text(size = 18),
-      legend.text  = element_text(size = 16)
+      axis.title       = element_text(size = 27),
+      axis.text        = element_text(size = 24),
+      legend.title     = element_text(size = 27),
+      legend.text      = element_text(size = 24),
+      plot.margin      = margin(10, 60, 10, 10)   # match top panel
     )
   
   final_plot <- p_top / p_bottom + plot_layout(heights = c(2, 1))
   
-  ggsave(
-    filename = paste0("insect_weather_week_", format(week_start, "%Y-%m-%d"), "_ALL.pdf"),
-    plot = final_plot,
-    width = 36, height = 10, units = "in", dpi = 300,
-    bg = "white", limitsize = FALSE
+  png(
+    filename = paste0("insect_weather_week_", format(week_start, "%Y-%m-%d"), "_ALL.png"),
+    width = 36, height = 10, units = "in", res = 150,
+    bg = "white"
   )
-  s
+  print(final_plot)
+  dev.off()
+  
 #### Rain Days ####
   library(tidyverse)
   library(lubridate)
